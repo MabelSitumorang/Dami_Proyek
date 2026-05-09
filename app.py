@@ -84,7 +84,7 @@ def predict():
             os.remove(save_path)
 
     # Predict
-    text_tensor = np.array([temuan])
+    text_tensor = np.array([temuan], dtype=object)
     preds = model.predict({'image_input': img_tensor, 'text_input': text_tensor}, verbose=0)[0]
 
     results = []
