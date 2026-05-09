@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ChestAI — Thorax X-Ray Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0a0e17;
+    --surface:  #111827;
+    --border:   #1e293b;
+    --accent:   #00d4ff;
+    --accent2:  #7c3aed;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --success:  #10b981;
+    --danger:   #ef4444;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(124,58,237,.15) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed;
+    bottom: -150px; right: -150px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(0,212,255,.1) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative; z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, rgba(0,212,255,.1), rgba(124,58,237,.1));
+    border: 1px solid rgba(0,212,255,.2);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: .08em;
+    margin-bottom: 20px;
+  }
+
+  .logo-badge span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 300;
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: .4;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Upload Zone ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .3s ease;
+    position: relative;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,255,.04);
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer;
+    width: 100%; height: 100%;
+  }
+
+  .upload-icon {
+    font-size: 2.5rem;
+    margin-bottom: 12px;
+    display: block;
+    filter: grayscale(1);
+    transition: filter .3s;
+  }
+
+  .upload-zone:hover .upload-icon { filter: grayscale(0); }
+
+  .upload-text {
+    font-size: .95rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .upload-text strong { color: var(--accent); }
+
+  .upload-hint {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+    opacity: .6;
+  }
+
+  /* Preview */
+  #preview-wrap {
+    display: none;
+    margin-top: 16px;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    max-height: 280px;
+  }
+
+  #preview-wrap img {
+    width: 100%;
+    height: 280px;
+    object-fit: cover;
+    display: block;
+    filter: grayscale(.8) contrast(1.1);
+  }
+
+  #preview-wrap .clear-btn {
+    position: absolute;
+    top: 10px; right: 10px;
+    background: rgba(0,0,0,.7);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: .75rem;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── Textarea ── */
+  .field-label {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    letter-spacing: .08em;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,.3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    resize: vertical;
+    min-height: 110px;
+    transition: border-color .2s;
+    outline: none;
+    line-height: 1.6;
+  }
+
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,255,.08); }
+  textarea::placeholder { color: var(--muted); opacity: .5; }
+
+  /* ── Button ── */
+  .btn-analyze {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent2), #4f46e5);
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    cursor: pointer;
+    transition: all .3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-analyze::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,.1), transparent);
+    opacity: 0;
+    transition: opacity .3s;
+  }
+
+  .btn-analyze:hover::before { opacity: 1; }
+  .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(124,58,237,.4); }
+  .btn-analyze:active { transform: translateY(0); }
+  .btn-analyze:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    display: none;
+  }
+
+  /* ── Results ── */
+  #results { display: none; animation: fadeUp .4s ease; }
+
+  .summary-banner {
+    border-radius: 14px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .summary-banner.normal {
+    background: rgba(16,185,129,.1);
+    border: 1px solid rgba(16,185,129,.25);
+    color: var(--success);
+  }
+
+  .summary-banner.abnormal {
+    background: rgba(239,68,68,.08);
+    border: 1px solid rgba(239,68,68,.2);
+    color: #fca5a5;
+  }
+
+  .result-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    animation: fadeUp .3s ease both;
+  }
+
+  .result-row:last-child { border-bottom: none; }
+
+  .result-icon { font-size: 1.4rem; width: 32px; text-align: center; }
+
+  .result-info { flex: 1; min-width: 0; }
+
+  .result-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: .95rem;
+    margin-bottom: 2px;
+  }
+
+  .result-name-id {
+    font-size: .75rem;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .result-bar-wrap {
+    flex: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,.06);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 1s cubic-bezier(.4,0,.2,1);
+    width: 0;
+  }
+
+  .result-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: .82rem;
+    min-width: 42px;
+    text-align: right;
+  }
+
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    padding: 3px 8px;
+    border-radius: 100px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge.pos { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid rgba(239,68,68,.25); }
+  .badge.neg { background: rgba(100,116,139,.1); color: var(--muted); border: 1px solid var(--border); }
+  .badge.normal-pos { background: rgba(16,185,129,.12); color: #6ee7b7; border: 1px solid rgba(16,185,129,.25); }
+
+  /* ── Disclaimer ── */
+  .disclaimer {
+    text-align: center;
+    font-size: .75rem;
+    color: var(--muted);
+    opacity: .6;
+    margin-top: 32px;
+    font-family: 'DM Mono', monospace;
+    line-height: 1.6;
+  }
+
+  /* ── Error ── */
+  .error-box {
+    background: rgba(239,68,68,.08);
+    border: 1px solid rgba(239,68,68,.2);
+    border-radius: 12px;
+    padding: 14px 18px;
+    color: #fca5a5;
+    font-size: .875rem;
+    display: none;
+    margin-top: 16px;
+  }
+
+  /* ── Animations ── */
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+  @keyframes spin  { to { transform: rotate(360deg); } }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 600px) {
+    .result-bar-wrap { display: none; }
+    .card { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="glow-orb"></div>
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-badge"><span></span> AI DIAGNOSTIC SYSTEM</div>
+    <h1>Chest X-Ray<br>Analyzer</h1>
+    <p class="subtitle">Upload a thorax X-ray image and provide the radiology findings to receive an AI-assisted diagnosis.</p>
+  </header>
+
+  <!-- Upload Card -->
+  <div class="card">
+    <div class="card-title">01 — X-Ray Image</div>
+    <div class="upload-zone" id="dropzone">
+      <input type="file" id="imageInput" accept="image/*"/>
+      <span class="upload-icon">🩻</span>
+      <p class="upload-text"><strong>Click to upload</strong> or drag & drop</p>
+      <p class="upload-hint">PNG, JPG, JPEG · Max 16MB</p>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview-img" src="" alt="Preview"/>
+      <button class="clear-btn" id="clearBtn">✕ Remove</button>
+    </div>
+  </div>
+
+  <!-- Text Card -->
+  <div class="card">
+    <div class="card-title">02 — Radiology Findings (Temuan)</div>
+    <label class="field-label" for="temuanInput">PASTE THE RADIOLOGIST'S FINDINGS TEXT BELOW</label>
+    <textarea id="temuanInput" placeholder="e.g. Jantung tidak membesar, CTR <50%. Aorta dan mediastinum superior tidak melebar. Trakea di tengah. Kedua hilus tidak menebal. Corakan bronkhovaskuler kedua paru baik. Tidak tampak infiltrate di kedua lapangan paru..."></textarea>
+  </div>
+
+  <!-- Analyze Button -->
+  <button class="btn-analyze" id="analyzeBtn" onclick="analyze()">
+    <div class="spinner" id="spinner"></div>
+    <span id="btnText">🔬 Analyze X-Ray</span>
+  </button>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="card" style="margin-top:24px">
+      <div class="card-title">03 — Diagnostic Results</div>
+      <div id="summaryBanner" class="summary-banner"></div>
+      <div id="resultsList"></div>
+    </div>
+  </div>
+
+  <p class="disclaimer">⚕️ For research and educational purposes only.<br>This AI model is not a substitute for professional medical diagnosis.</p>
+
+</div>
+
+<script>
+// ── Drag & Drop ──────────────────────────────────────────────────────────────
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('imageInput');
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) {
+    fileInput.files = e.dataTransfer.files;
+    showPreview(e.dataTransfer.files[0]);
+  }
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) showPreview(fileInput.files[0]);
+});
+
+function showPreview(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('preview-img').src = e.target.result;
+    document.getElementById('preview-wrap').style.display = 'block';
+    dropzone.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  fileInput.value = '';
+  document.getElementById('preview-wrap').style.display = 'none';
+  dropzone.style.display = 'block';
+  document.getElementById('preview-img').src = '';
+});
+
+// ── Analyze ──────────────────────────────────────────────────────────────────
+async function analyze() {
+  const btn     = document.getElementById('analyzeBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btnText');
+  const errBox  = document.getElementById('errorBox');
+
+  errBox.style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+
+  if (!fileInput.files[0]) {
+    showError('Please upload a chest X-ray image first.');
+    return;
+  }
+
+  // Loading state
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'Analyzing...';
+
+  const formData = new FormData();
+  formData.append('image', fileInput.files[0]);
+  formData.append('temuan', document.getElementById('temuanInput').value);
+
+  try {
+    const res  = await fetch('/predict', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.error) { showError(data.error); return; }
+    renderResults(data);
+  } catch (err) {
+    showError('Connection error. Make sure the server is running.');
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent = '🔬 Analyze X-Ray';
+  }
+}
+
+function renderResults({ results, summary, detected }) {
+  const isNormal = detected.length === 0 || (detected.length === 1 && detected[0] === 'Normal');
+
+  // Summary banner
+  const banner = document.getElementById('summaryBanner');
+  banner.className = 'summary-banner ' + (isNormal ? 'normal' : 'abnormal');
+  banner.innerHTML = isNormal
+    ? `<span>✅</span> <span>${summary}</span>`
+    : `<span>⚠️</span> <span>${summary}</span>`;
+
+  // Result rows
+  const list = document.getElementById('resultsList');
+  list.innerHTML = '';
+
+  results.forEach((r, idx) => {
+    const isNormalLabel = r.label === 'Normal';
+    const badgeClass = r.positive ? (isNormalLabel ? 'normal-pos' : 'pos') : 'neg';
+    const badgeText  = r.positive ? (isNormalLabel ? 'NORMAL' : 'DETECTED') : 'NOT DETECTED';
+
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    row.style.animationDelay = `${idx * 0.08}s`;
+    row.innerHTML = `
+      <div class="result-icon">${r.icon}</div>
+      <div class="result-info">
+        <div class="result-name">${r.label_en}</div>
+        <div class="result-name-id">${r.label}</div>
+      </div>
+      <div class="result-bar-wrap">
+        <div class="bar-track">
+          <div class="bar-fill" id="bar-${idx}" style="background:${r.color}"></div>
+        </div>
+        <div class="result-pct" style="color:${r.color}">${r.prob}%</div>
+      </div>
+      <span class="badge ${badgeClass}">${badgeText}</span>
+    `;
+    list.appendChild(row);
+
+    // Animate bar
+    setTimeout(() => {
+      document.getElementById(`bar-${idx}`).style.width = `${r.prob}%`;
+    }, 100 + idx * 80);
+  });
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showError(msg) {
+  const box = document.getElementById('errorBox');
+  box.textContent = '⚠️ ' + msg;
+  box.style.display = 'block';
+}
+</script>
+</body>
+</html>
